@@ -26,7 +26,8 @@ app.use(
 );
 app.use(helmet());
 app.use(cookieParser());
-app.use(express.json());
+// 1mb: the reCAPTCHA token sent on register is larger than 1kb
+app.use(express.json({ limit: "1mb" }));
 // xss must come after cookieParser and the body parser so it can clean req.body.
 app.use(xss());
 

@@ -22,6 +22,7 @@ async function comparePassword(inputPassword, storedHash) {
   return crypto.timingSafeEqual(keyBuffer, derivedKey);
 }
 
+// eslint-disable-next-line no-unused-vars
 const cookieFlags = (req) => {
   return {
     httpOnly: true,
@@ -33,6 +34,9 @@ const cookieFlags = (req) => {
 const setJwtCookie = (req, res, user) => {
   // Sign JWT
   const payload = { id: user.id, csrfToken: randomUUID() };
+  // Role-based access control: if the user has roles, carry them in the token
+  // so middleware can check them without another database lookup.
+  if (user.roles) payload.roles = user.roles;
   const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" }); // 1 hour expiration
   // Set cookie.  Note that the cookie flags have to be different in production and in test.
   res.cookie("jwt", token, { ...cookieFlags(req), maxAge: 3600000 }); // 1 hour expiration
@@ -71,9 +75,9 @@ async function register(req, res, next) {
     isPerson = true;
   }
   if (!isPerson) {
-    return res
-      .status(StatusCodes.BAD_REQUEST)
-      .json({ message: "Bot verification failed. Please complete the reCAPTCHA." });
+    return res.status(StatusCodes.BAD_REQUEST).json({
+      message: "Bot verification failed. Please complete the reCAPTCHA.",
+    });
   }
 
   const { error, value } = userSchema.validate(req.body, { abortEarly: false });
@@ -97,7 +101,11 @@ async function register(req, res, next) {
       });
 
       const welcomeTaskData = [
-        { title: "Complete your profile", userId: newUser.id, priority: "medium" },
+        {
+          title: "Complete your profile",
+          userId: newUser.id,
+          priority: "medium",
+        },
         { title: "Add your first task", userId: newUser.id, priority: "high" },
         { title: "Explore the app", userId: newUser.id, priority: "low" },
       ];
@@ -161,7 +169,9 @@ async function logon(req, res) {
   }
 
   const csrfToken = setJwtCookie(req, res, user);
-  res.status(200).json({ name: user.name, email: user.email, csrfToken });
+  const body = { name: user.name, email: user.email, csrfToken };
+  if (user.roles) body.roles = user.roles;
+  res.status(200).json(body);
 }
 
 function logoff(req, res) {

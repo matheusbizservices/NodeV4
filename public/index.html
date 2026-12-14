@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Task Manager</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <header>
+      <h1>Task Manager</h1>
+      <div id="userbar" hidden>
+        <span id="who"></span>
+        <button type="button" id="logoff" class="secondary">Log off</button>
+      </div>
+    </header>
+
+    <main id="main">
+      <p id="status" role="status" aria-live="polite"></p>
+
+      <div id="signed-out" class="columns">
+        <section aria-labelledby="logon-h">
+          <h2 id="logon-h">Log on</h2>
+          <form id="logon-form">
+            <label for="l-email">Email</label>
+            <input
+              id="l-email"
+              name="email"
+              type="email"
+              autocomplete="username"
+              required
+            />
+            <label for="l-pass">Password</label>
+            <input
+              id="l-pass"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+            <button type="submit">Log on</button>
+          </form>
+        </section>
+
+        <section aria-labelledby="reg-h">
+          <h2 id="reg-h">Create an account</h2>
+          <form id="register-form">
+            <label for="r-name">Name (3 to 30 characters)</label>
+            <input
+              id="r-name"
+              name="name"
+              autocomplete="name"
+              minlength="3"
+              maxlength="30"
+              required
+            />
+            <label for="r-email">Email</label>
+            <input
+              id="r-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+            />
+            <label for="r-pass">Password</label>
+            <input
+              id="r-pass"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              aria-describedby="r-pass-help"
+              required
+            />
+            <small id="r-pass-help"
+              >At least 8 characters, with upper case, lower case, a number and
+              a symbol.</small
+            >
+            <label for="r-code">Demo access code</label>
+            <input
+              id="r-code"
+              name="code"
+              type="password"
+              autocomplete="off"
+              aria-describedby="r-code-help"
+              required
+            />
+            <small id="r-code-help"
+              >Stands in for the reCAPTCHA checkbox while demonstrating. It
+              blocks bots from registering.</small
+            >
+            <button type="submit">Register</button>
+          </form>
+        </section>
+      </div>
+
+      <div id="signed-in" hidden>
+        <section aria-labelledby="new-h">
+          <h2 id="new-h">Add a task</h2>
+          <form id="new-form" class="row">
+            <div class="grow">
+              <label for="n-title">Title (3 to 30 characters)</label>
+              <input
+                id="n-title"
+                name="title"
+                minlength="3"
+                maxlength="30"
+                required
+              />
+            </div>
+            <div>
+              <label for="n-priority">Priority</label>
+              <select id="n-priority" name="priority">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+            <button type="submit">Add task</button>
+          </form>
+        </section>
+
+        <section aria-labelledby="list-h">
+          <h2 id="list-h">My tasks</h2>
+          <form id="search-form" class="row" role="search">
+            <div class="grow">
+              <label for="s-find">Search my tasks</label>
+              <input id="s-find" name="find" type="search" />
+            </div>
+            <button type="submit" class="secondary">Search</button>
+          </form>
+
+          <fieldset class="row">
+            <legend>With selected tasks</legend>
+            <button type="button" id="bulk-done" class="secondary">
+              Mark done
+            </button>
+            <button type="button" id="bulk-delete" class="danger">
+              Delete
+            </button>
+          </fieldset>
+
+          <ul id="tasks"></ul>
+
+          <nav class="row" aria-label="Task pages">
+            <button type="button" id="prev" class="secondary">Previous</button>
+            <span id="page-info"></span>
+            <button type="button" id="next" class="secondary">Next</button>
+          </nav>
+        </section>
+
+        <section aria-labelledby="an-h">
+          <h2 id="an-h">Team analytics</h2>
+          <p>Only users with the manager role can see this.</p>
+          <button type="button" id="analytics" class="secondary">
+            Show all users
+          </button>
+          <div id="analytics-out"></div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

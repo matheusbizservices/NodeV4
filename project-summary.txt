@@ -99,3 +99,13 @@ Deployment note
 ---------------
 The Prisma schema changed (new roles column), so the Render build command is:
   npm install --production && npx prisma generate && npx prisma migrate deploy
+
+3) A simple web page
+--------------------
+Open the app's main URL to use the API in a browser: log on, register, add,
+edit, complete, search, page through and delete tasks, update or delete several
+at once, and try the manager-only analytics. It is plain HTML, CSS and
+JavaScript in public/, with labelled fields, keyboard support and light/dark
+colors. The API behind it is unchanged.
+To register on the page, enter the RECAPTCHA_BYPASS value as the "Demo access
+code". Logging on needs only email and password.

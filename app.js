@@ -1,3 +1,4 @@
+const path = require("path");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const helmet = require("helmet");
@@ -17,23 +18,23 @@ const app = express();
 // Needed in production (e.g. Render) so secure cookies work behind the proxy.
 app.set("trust proxy", 1);
 
-// Rate limiter first, so a misbehaving client costs us as little as possible.
+app.use(helmet());
+// The web page (public/) is served before the rate limiter, so loading it does
+// not use up a visitor's API requests.
+app.use(express.static(path.join(__dirname, "public")));
+
+// Rate limit the API, so a misbehaving client costs us as little as possible.
 app.use(
   rateLimiter({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 100, // limit each IP to 100 requests per windowMs
   }),
 );
-app.use(helmet());
 app.use(cookieParser());
 // 1mb: the reCAPTCHA token sent on register is larger than 1kb
 app.use(express.json({ limit: "1mb" }));
 // xss must come after cookieParser and the body parser so it can clean req.body.
 app.use(xss());
-
-app.get("/", (req, res) => {
-  res.send("Hello, World!");
-});
 
 app.get("/health", async (req, res) => {
   try {

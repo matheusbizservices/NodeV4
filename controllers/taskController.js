@@ -1,5 +1,10 @@
 const prisma = require("../db/prisma");
-const { taskSchema, patchTaskSchema } = require("../validation/taskSchema");
+const {
+  taskSchema,
+  patchTaskSchema,
+  bulkUpdateSchema,
+  bulkDeleteSchema,
+} = require("../validation/taskSchema");
 
 // Every query filters on userId so users only ever touch their own tasks.
 // select lists the columns to return, so userId is never sent to the client.
@@ -19,7 +24,13 @@ const taskFieldsWithUser = {
 
 // Turn the optional sortBy / sortDirection query parameters into an orderBy.
 const getOrderBy = (query) => {
-  const validSortFields = ["title", "priority", "createdAt", "id", "isCompleted"];
+  const validSortFields = [
+    "title",
+    "priority",
+    "createdAt",
+    "id",
+    "isCompleted",
+  ];
   const sortBy = query.sortBy || "createdAt";
   const sortDirection = query.sortDirection === "asc" ? "asc" : "desc";
 
@@ -157,7 +168,9 @@ async function index(req, res, next) {
 async function show(req, res, next) {
   const id = parseInt(req.params?.id);
   if (isNaN(id)) {
-    return res.status(400).json({ message: "The task ID passed is not valid." });
+    return res
+      .status(400)
+      .json({ message: "The task ID passed is not valid." });
   }
 
   try {
@@ -191,7 +204,9 @@ async function update(req, res, next) {
 
   const id = parseInt(req.params?.id);
   if (isNaN(id)) {
-    return res.status(400).json({ message: "The task ID passed is not valid." });
+    return res
+      .status(400)
+      .json({ message: "The task ID passed is not valid." });
   }
 
   try {
@@ -213,7 +228,9 @@ async function update(req, res, next) {
 async function deleteTask(req, res, next) {
   const id = parseInt(req.params?.id);
   if (isNaN(id)) {
-    return res.status(400).json({ message: "The task ID passed is not valid." });
+    return res
+      .status(400)
+      .json({ message: "The task ID passed is not valid." });
   }
 
   try {
@@ -230,9 +247,83 @@ async function deleteTask(req, res, next) {
   }
 }
 
+// PATCH /api/tasks/bulk  body: { ids: [1, 2, 3], isCompleted?: true, priority?: "high" }
+// Updates every listed task that belongs to the logged-in user, in one query.
+async function bulkUpdate(req, res, next) {
+  const { error, value } = bulkUpdateSchema.validate(req.body || {}, {
+    abortEarly: false,
+  });
+  if (error) {
+    return res.status(400).json({
+      message: "Validation failed",
+      details: error.details,
+    });
+  }
+
+  const { ids, ...data } = value;
+
+  try {
+    // userId in the where clause means ids owned by other users are skipped.
+    const result = await prisma.task.updateMany({
+      where: { id: { in: ids }, userId: req.user.id },
+      data,
+    });
+
+    if (result.count === 0) {
+      return res
+        .status(404)
+        .json({ message: "None of those tasks were found" });
+    }
+
+    res.status(200).json({
+      message: "Tasks updated",
+      tasksUpdated: result.count,
+      totalRequested: ids.length,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// DELETE /api/tasks/bulk  body: { ids: [1, 2, 3] }
+// Deletes every listed task that belongs to the logged-in user, in one query.
+async function bulkDelete(req, res, next) {
+  const { error, value } = bulkDeleteSchema.validate(req.body || {}, {
+    abortEarly: false,
+  });
+  if (error) {
+    return res.status(400).json({
+      message: "Validation failed",
+      details: error.details,
+    });
+  }
+
+  try {
+    const result = await prisma.task.deleteMany({
+      where: { id: { in: value.ids }, userId: req.user.id },
+    });
+
+    if (result.count === 0) {
+      return res
+        .status(404)
+        .json({ message: "None of those tasks were found" });
+    }
+
+    res.status(200).json({
+      message: "Tasks deleted",
+      tasksDeleted: result.count,
+      totalRequested: value.ids.length,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   create,
   bulkCreate,
+  bulkUpdate,
+  bulkDelete,
   index,
   show,
   update,

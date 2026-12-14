@@ -18,6 +18,13 @@ module.exports = async (req, res, next) => {
       return send401(res);
     }
     req.user = { id: decoded.id };
+    if (decoded.roles) {
+      // "manager, admin" -> ["manager", "admin"]
+      req.user.roles = decoded.roles
+        .split(",")
+        .map((role) => role.trim())
+        .filter(Boolean);
+    }
     // this is where the id is kept for subsequent use in access control.  We
     // don't use global.user_id any more!
     if (["POST", "PATCH", "PUT", "DELETE", "CONNECT"].includes(req.method)) {

@@ -120,10 +120,7 @@ async function getUsersWithStats(req, res, next) {
 async function searchTasks(req, res, next) {
   const searchQuery = req.query.q;
 
-  if (
-    typeof searchQuery !== "string" ||
-    searchQuery.trim().length < 2
-  ) {
+  if (typeof searchQuery !== "string" || searchQuery.trim().length < 2) {
     return res.status(400).json({
       error: "Search query must be at least 2 characters long",
     });
@@ -131,9 +128,7 @@ async function searchTasks(req, res, next) {
 
   const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-    return res
-      .status(400)
-      .json({ error: "limit must be between 1 and 100." });
+    return res.status(400).json({ error: "limit must be between 1 and 100." });
   }
 
   // Build the patterns outside the query. The values are passed to the

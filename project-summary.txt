@@ -1,0 +1,111 @@
+FINAL PROJECT SUMMARY - node-homework (Assignment 11)
+=====================================================
+
+Deployed back end URL (Render): https://nodev4-o23u.onrender.com
+
+What the app does
+-----------------
+A task manager REST API built with Node, Express, PostgreSQL and Prisma.
+Users register (with reCAPTCHA) and log on; authentication uses a JWT in an
+httpOnly cookie plus a CSRF token header. Each user can create, read, update
+and delete only their own tasks. Security middleware: helmet, rate limiting,
+XSS sanitizing, Joi validation, salted scrypt password hashes.
+
+Extra features added for the final project
+==========================================
+
+1) Role-based access control (RBAC) for the analytics routes
+------------------------------------------------------------
+Before this change, any logged-on user could call /api/analytics/* and see
+every user's tasks. Now only users with the "manager" role can.
+
+How it works:
+- New optional column users.roles (String, comma-separated list such as
+  "manager"). Migration: prisma/migrations/20261210120000_add_user_roles
+- On logon, if the user has roles, they are stored in the JWT and returned
+  in the logon response body ("roles": "manager").
+- jwtMiddleware puts them in req.user.roles (as an array).
+- middleware/requireRole.js: requireRole("manager") returns 401 unless
+  req.user.roles includes "manager". It is applied to every route in
+  routes/analyticsRoutes.js.
+
+Routes affected (no request body, all GET, all now manager-only):
+- GET /api/analytics/users/:id
+- GET /api/analytics/users            query: page, limit
+- GET /api/analytics/tasks/search     query: q (required, 2+ chars), limit
+
+Steps to test (Postman):
+ a. Register or log on as a normal user:
+      POST /api/users/logon   body: { "email": "...", "password": "..." }
+    Save the csrfToken from the response.
+ b. GET /api/analytics/users
+      -> 401 { "message": "Access denied. The \"manager\" role is required." }
+ c. Give that user the manager role. Run Prisma Studio (npx prisma studio)
+    and type manager in the roles column of the user, or run this SQL:
+      UPDATE users SET roles = 'manager' WHERE email = 'you@example.com';
+ d. Log on again (the role is read at logon time and put in the JWT).
+    The logon response now includes "roles": "manager".
+ e. GET /api/analytics/users          -> 200 with the users list
+    GET /api/analytics/users/1        -> 200 with that user's stats
+    GET /api/analytics/tasks/search?q=task -> 200 with search results
+
+2) Bulk update and bulk delete of tasks by id
+---------------------------------------------
+Lets a user update or delete many of their own tasks in one request, using
+Prisma updateMany / deleteMany with where: { id: { in: ids }, userId }.
+Because userId is part of the where clause, ids that belong to other users
+are simply skipped, so one user can never change another user's tasks.
+Both routes need the JWT cookie and the X-CSRF-TOKEN header (from logon).
+
+  PATCH /api/tasks/bulk
+    Request body:
+      {
+        "ids": [12, 13, 14],      // required: 1-100 unique task ids
+        "isCompleted": true,      // optional
+        "priority": "high"        // optional: "low" | "medium" | "high"
+      }
+    At least one of isCompleted or priority is required.
+    200 -> { "message": "Tasks updated", "tasksUpdated": 3, "totalRequested": 3 }
+    400 -> validation failed (bad ids, nothing to update, bad priority)
+    404 -> none of the ids are tasks of the logged-on user
+
+  DELETE /api/tasks/bulk
+    Request body:
+      { "ids": [12, 13, 14] }     // required: 1-100 unique task ids
+    200 -> { "message": "Tasks deleted", "tasksDeleted": 3, "totalRequested": 3 }
+    400 -> validation failed
+    404 -> none of the ids are tasks of the logged-on user
+
+Steps to test (Postman):
+ a. Log on and save the csrfToken. Send it as the X-CSRF-TOKEN header.
+ b. GET /api/tasks and note a few task ids (or create some with
+    POST /api/tasks/bulk  body: { "tasks": [ { "title": "aaa" }, ... ] }).
+ c. PATCH /api/tasks/bulk with { "ids": [<id1>, <id2>], "isCompleted": true }
+    -> 200, tasksUpdated: 2. GET /api/tasks shows them completed.
+ d. Log on as a different user and send the same PATCH -> 404, the first
+    user's tasks are unchanged.
+ e. DELETE /api/tasks/bulk with { "ids": [<id1>, <id2>] } as the owner
+    -> 200, tasksDeleted: 2. GET /api/tasks/<id1> -> 404.
+ f. PATCH /api/tasks/bulk with { "ids": [] } or no isCompleted/priority -> 400.
+
+Tests
+-----
+test/finalProject.test.js (Jest) covers requireRole (manager allowed,
+non-manager and no-role users rejected) and the bulk update/delete routes,
+including the check that one user cannot change another user's tasks.
+Run with: npm test
+
+Deployment note
+---------------
+The Prisma schema changed (new roles column), so the Render build command is:
+  npm install --production && npx prisma generate && npx prisma migrate deploy
+
+3) A simple web page
+--------------------
+Open the app's main URL to use the API in a browser: log on, register, add,
+edit, complete, search, page through and delete tasks, update or delete several
+at once, and try the manager-only analytics. It is plain HTML, CSS and
+JavaScript in public/, with labelled fields, keyboard support and light/dark
+colors. The API behind it is unchanged.
+To register on the page, enter the RECAPTCHA_BYPASS value as the "Demo access
+code". Logging on needs only email and password.
